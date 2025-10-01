@@ -62,7 +62,10 @@ class TestRAGPipeline:
         )
 
         # Create URL tool directly
-        url_tool = create_url_summarization_tool(mock_llm_instance)
+        from freescout_llm.tools import URLTracker
+
+        url_tracker = URLTracker()
+        url_tool = create_url_summarization_tool(mock_llm_instance, url_tracker)
 
         # Test with allowed domain
         result = url_tool.invoke(
@@ -79,8 +82,11 @@ class TestRAGPipeline:
 
     def test_url_tool_domain_whitelist(self):
         """Test URL tool domain whitelisting."""
+        from freescout_llm.tools import URLTracker
+
         mock_llm_instance = MagicMock()
-        url_tool = create_url_summarization_tool(mock_llm_instance)
+        url_tracker = URLTracker()
+        url_tool = create_url_summarization_tool(mock_llm_instance, url_tracker)
 
         # Test blocked domain
         result = url_tool.invoke(
@@ -119,7 +125,10 @@ class TestRAGPipeline:
         )
 
         # Create URL tool directly
-        url_tool = create_url_summarization_tool(mock_llm_instance)
+        from freescout_llm.tools import URLTracker
+
+        url_tracker = URLTracker()
+        url_tool = create_url_summarization_tool(mock_llm_instance, url_tracker)
 
         # Test with TISS URL
         result = url_tool.invoke(
@@ -192,7 +201,10 @@ class TestRAGPipeline:
                 content="Dieses PDF enthält Informationen zu Kursanforderungen."
             )
 
-            url_tool = create_url_summarization_tool(mock_llm_instance)
+            from freescout_llm.tools import URLTracker
+
+            url_tracker = URLTracker()
+            url_tool = create_url_summarization_tool(mock_llm_instance, url_tracker)
 
             result = url_tool.invoke(
                 {
@@ -210,8 +222,11 @@ class TestRAGPipeline:
         """Test URL tool error handling for network issues."""
         mock_get.side_effect = Exception("Network error")
 
+        from freescout_llm.tools import URLTracker
+
         mock_llm_instance = MagicMock()
-        url_tool = create_url_summarization_tool(mock_llm_instance)
+        url_tracker = URLTracker()
+        url_tool = create_url_summarization_tool(mock_llm_instance, url_tracker)
 
         result = url_tool.invoke(
             {"url": "https://tuwien.at/invalid-page", "reason": "Test error handling"}
@@ -247,8 +262,8 @@ class TestRAGPipeline:
             args = mock_agent.call_args[0]
             tools = args[1]  # Second argument should be the tools list
 
-            # Should have 3 tools: search_knowledge_base, search_past_cases, fetch_and_summarize_url
-            assert len(tools) == 3
+            # Should have 4 tools: search_knowledge_base, search_past_cases, fetch_and_summarize_url, list_consulted_sources
+            assert len(tools) == 4
 
             # Check tool names
             tool_names = [tool.name for tool in tools]

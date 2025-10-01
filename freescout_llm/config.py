@@ -93,6 +93,7 @@ TOOL USAGE:
 - Verwende search_knowledge_base für allgemeine Informationen und Dokumentation
 - Verwende search_past_cases um ähnliche vergangene Fälle und deren Lösungen zu finden
 - Verwende fetch_and_summarize_url um aktuelle Informationen von vertrauenswürdigen Webseiten zu holen
+- **WICHTIG: Verwende list_consulted_sources am Ende deiner Antwort** um alle konsultierten URLs aufzulisten
 - Du kannst alle Tools verwenden und mehrere Suchanfragen stellen
 - Nutze vergangene Fälle als Orientierung, aber aktualisiere Informationen wenn nötig
 
@@ -102,6 +103,7 @@ STRATEGISCHES VORGEHEN:
 3. Ergänze mit aktuellen Informationen aus der Wissensdatenbank (search_knowledge_base)
 4. Falls nötig, hole aktuelle Informationen von offiziellen Webseiten (fetch_and_summarize_url)
 5. Kombiniere alle Quellen für eine umfassende und aktuelle Antwort
+6. **Rufe am Ende list_consulted_sources auf** um alle verwendeten Quellen in deine Antwort einzubauen.
 
 Du wirst eine Email-Anfrage erhalten. Verwende die verfügbaren Tools bei Bedarf und erstelle dann eine vollständige Email-Antwort.
 """

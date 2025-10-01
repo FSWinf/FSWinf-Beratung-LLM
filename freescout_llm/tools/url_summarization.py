@@ -13,6 +13,8 @@ from bs4 import BeautifulSoup
 from langchain.tools import tool
 from markdownify import markdownify
 
+from .url_tracker import URLTracker
+
 # Whitelisted domains for security
 ALLOWED_DOMAINS = {
     "tuwien.at",
@@ -201,12 +203,13 @@ Erstelle eine strukturierte Zusammenfassung auf Deutsch, die folgendes enthält:
 Zusammenfassung:"""
 
 
-def create_url_summarization_tool(llm):
+def create_url_summarization_tool(llm, url_tracker: URLTracker):
     """
     Creates a tool that allows the LLM to fetch and summarize web content.
 
     Args:
         llm: The language model instance for generating summaries
+        url_tracker: URLTracker instance to track accessed URLs
 
     Returns:
         The URL summarization tool function
@@ -300,6 +303,10 @@ def create_url_summarization_tool(llm):
                 summary = str(summary_result)
 
             print(f"[URL Tool] Successfully summarized content from {url}")
+
+            # Track the URL that was successfully accessed
+            url_tracker.add_url(url, reason)
+
             return f"URL: {url}\nGrund: {reason}\nInhaltstyp: {content_type_label}\n\nZusammenfassung:\n{summary}"
 
         except requests.exceptions.RequestException as e:
