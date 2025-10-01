@@ -66,6 +66,7 @@ Issues = "https://github.com/example/freescout-llm/issues"
 
 [project.scripts]
 freescout-llm = "freescout_llm.main:main"
+freescout-scrape = "freescout_llm.scrape.cli:main"
 
 # Black configuration
 [tool.black]
