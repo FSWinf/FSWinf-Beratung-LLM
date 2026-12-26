@@ -74,6 +74,7 @@ class FreeScoutAPI:
             "state": "draft",
             "user": LLM_USER_ID,
             "imported": True,
+            "status": "active",
         }
 
         print("Creating draft in FreeScout...")

@@ -3,7 +3,6 @@ Vector database manager for handling SQLite vector database operations.
 Provides a unified interface for creating and managing vector databases.
 """
 
-import json
 import os
 import sqlite3
 from typing import Any, List, Optional, Set
@@ -115,21 +114,21 @@ class VectorDatabaseManager:
             embedding=self.embeddings,
         )
 
-    def get_existing_files(self, table_name: str, force: bool) -> Set[str]:
+    def get_existing_chunk_texts(self, table_name: str, force: bool) -> Set[str]:
         """
-        Get existing files in the database to avoid duplicates.
+        Get existing chunk texts in the database to avoid duplicates.
 
         Args:
             table_name: Name of the table to check
             force: If True, return empty set (forces regeneration)
 
         Returns:
-            Set of existing file paths
+            Set of existing chunk text content
         """
-        existing_files = set()
+        existing_texts = set()
 
         if force or not os.path.exists(self.db_path):
-            return existing_files
+            return existing_texts
 
         try:
             conn = sqlite3.connect(self.db_path)
@@ -143,38 +142,27 @@ class VectorDatabaseManager:
 
             if not cursor.fetchone():
                 conn.close()
-                return existing_files
+                return existing_texts
 
-            # Try to get sources using JSON extraction first
+            # Get all existing chunk texts from the table
             try:
-                cursor.execute(
-                    f"SELECT DISTINCT json_extract(metadata, '$.source') FROM {table_name} "
-                    "WHERE json_extract(metadata, '$.source') IS NOT NULL;"
-                )
-                existing_files = set(row[0] for row in cursor.fetchall() if row[0])
+                cursor.execute(f"SELECT DISTINCT text FROM {table_name} WHERE text IS NOT NULL;")
+                existing_texts = set(row[0] for row in cursor.fetchall() if row[0])
             except sqlite3.OperationalError:
-                # Fallback to manual JSON parsing
-                cursor.execute(f"SELECT DISTINCT metadata FROM {table_name};")
-                for row in cursor.fetchall():
-                    try:
-                        metadata = json.loads(row[0]) if row[0] else {}
-                        source = metadata.get("source")
-                        if source:
-                            existing_files.add(source)
-                    except (json.JSONDecodeError, TypeError):
-                        continue
+                # If text column doesn't exist, fallback to checking for any content
+                print(f"Warning: 'text' column not found in {table_name} table.")
 
             conn.close()
 
-            if existing_files:
+            if existing_texts:
                 print(
-                    f"Found {len(existing_files)} files already in {table_name} table."
+                    f"Found {len(existing_texts)} chunks already in {table_name} table."
                 )
 
         except Exception as e:
-            print(f"Warning: Could not check existing files in {table_name}: {e}")
+            print(f"Warning: Could not check existing chunks in {table_name}: {e}")
 
-        return existing_files
+        return existing_texts
 
     def clear_table(self, table_name: str, connection: sqlite3.Connection) -> None:
         """
@@ -193,25 +181,25 @@ class VectorDatabaseManager:
             print(f"Warning: Could not clear {table_name} table: {e}")
 
     def filter_new_documents(
-        self, documents: List[Document], existing_files: Set[str], force: bool
+        self, documents: List[Document], existing_chunk_texts: Set[str], force: bool
     ) -> List[Document]:
         """
-        Filter out documents that already exist in the database.
+        Filter out document chunks that already exist in the database.
 
         Args:
-            documents: List of documents to filter
-            existing_files: Set of existing file paths
+            documents: List of document chunks to filter
+            existing_chunk_texts: Set of existing chunk text content
             force: If True, return all documents
 
         Returns:
-            List of new documents to process
+            List of new document chunks to process
         """
-        if force or not existing_files:
+        if force or not existing_chunk_texts:
             return documents
 
         original_count = len(documents)
         new_documents = [
-            doc for doc in documents if doc.metadata.get("source") not in existing_files
+            doc for doc in documents if doc.page_content not in existing_chunk_texts
         ]
 
         skipped_count = original_count - len(new_documents)
@@ -289,9 +277,9 @@ class VectorDatabaseManager:
                 self.clear_table(table_name, connection)
                 vector_store.create_table_if_not_exists()
 
-            # Filter out existing documents
-            existing_files = self.get_existing_files(table_name, force)
-            new_documents = self.filter_new_documents(documents, existing_files, force)
+            # Filter out existing document chunks
+            existing_chunk_texts = self.get_existing_chunk_texts(table_name, force)
+            new_documents = self.filter_new_documents(documents, existing_chunk_texts, force)
 
             # Add documents in batches
             self.add_documents_in_batches(

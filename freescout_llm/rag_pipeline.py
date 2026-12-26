@@ -26,10 +26,8 @@ from .config import (
 from .database_utils import setup_vector_database
 from .llm_providers import initialize_llm_providers
 from .tools import (
-    URLTracker,
     create_email_search_tool,
     create_knowledge_search_tool,
-    create_url_citation_tool,
     create_url_summarization_tool,
 )
 
@@ -52,7 +50,6 @@ class RAGPipeline:
         self.email_repository_db = None
         self.embeddings = None
         self.llm = None
-        self.url_tracker = URLTracker()  # Create URL tracker for this pipeline instance
         self._setup_pipeline()
 
     def _setup_pipeline(self) -> None:
@@ -132,8 +129,7 @@ class RAGPipeline:
         return [
             create_knowledge_search_tool(self.vector_db),
             create_email_search_tool(self.email_repository_db),
-            create_url_summarization_tool(self.llm, self.url_tracker),
-            create_url_citation_tool(self.url_tracker),
+            create_url_summarization_tool(self.llm),
         ]
 
     def _create_agent_prompt(self) -> ChatPromptTemplate:
@@ -198,9 +194,6 @@ WICHTIG: Berücksichtige das aktuelle Datum bei deinen Antworten. Informationen 
         """
         if not self.chain:
             return "Error: RAG chain is not available."
-
-        # Clear URL tracker for new conversation
-        self.url_tracker.clear()
 
         print("\n[RAG Action] Generating suggestion for the following request:")
         question = f"Betreff: {subject}\n\nAnfrage:\n{full_text}"

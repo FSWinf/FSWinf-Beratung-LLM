@@ -13,8 +13,6 @@ from bs4 import BeautifulSoup
 from langchain.tools import tool
 from markdownify import markdownify
 
-from .url_tracker import URLTracker
-
 # Whitelisted domains for security
 ALLOWED_DOMAINS = {
     "tuwien.at",
@@ -164,9 +162,26 @@ def _get_tiss_session_cookies(token: str) -> dict:
     return cookies
 
 
-def _process_html_content(content: bytes) -> str:
-    """Process HTML content and convert to markdown."""
+def _process_html_content(content: bytes) -> tuple[str, str]:
+    """
+    Process HTML content and convert to markdown.
+    
+    Returns:
+        Tuple of (processed_text, extracted_title)
+    """
     soup = BeautifulSoup(content, "html.parser")
+
+    # Extract title from HTML
+    title = ""
+    title_tag = soup.find("title")
+    if title_tag:
+        title = title_tag.get_text().strip()
+    
+    # If no title tag, try to find h1
+    if not title:
+        h1_tag = soup.find("h1")
+        if h1_tag:
+            title = h1_tag.get_text().strip()
 
     # Remove script, style, nav, header, footer elements
     for element in soup(["script", "style", "nav", "header", "footer", "aside"]):
@@ -180,7 +195,7 @@ def _process_html_content(content: bytes) -> str:
     lines = (line.strip() for line in text.splitlines())
     text = "\n".join(line for line in lines if line)
 
-    return text
+    return text, title
 
 
 def _create_summary_prompt(text: str, reason: str) -> str:
@@ -203,13 +218,13 @@ Erstelle eine strukturierte Zusammenfassung auf Deutsch, die folgendes enthält:
 Zusammenfassung:"""
 
 
-def create_url_summarization_tool(llm, url_tracker: URLTracker):
+def create_url_summarization_tool(llm, url_tracker=None):
     """
     Creates a tool that allows the LLM to fetch and summarize web content.
 
     Args:
         llm: The language model instance for generating summaries
-        url_tracker: URLTracker instance to track accessed URLs
+        url_tracker: Optional URLTracker instance to track accessed URLs
 
     Returns:
         The URL summarization tool function
@@ -262,6 +277,7 @@ def create_url_summarization_tool(llm, url_tracker: URLTracker):
 
             # Check content type to determine how to process
             content_type = response.headers.get("content-type", "").lower()
+            extracted_title = ""
 
             if "application/pdf" in content_type or url.lower().endswith(".pdf"):
                 print("[URL Tool] Processing PDF content...")
@@ -278,10 +294,9 @@ def create_url_summarization_tool(llm, url_tracker: URLTracker):
                 content_preview = text[:200] + "..." if len(text) > 200 else text
                 print(f"[URL Tool] Extracted PDF text preview: {content_preview}")
                 content_type_label = "PDF"
-
             else:
                 print("[URL Tool] Processing HTML content...")
-                text = _process_html_content(response.content)
+                text, extracted_title = _process_html_content(response.content)
 
                 # Limit text length to avoid token limits
                 max_length = 5000
@@ -304,10 +319,20 @@ def create_url_summarization_tool(llm, url_tracker: URLTracker):
 
             print(f"[URL Tool] Successfully summarized content from {url}")
 
-            # Track the URL that was successfully accessed
-            url_tracker.add_url(url, reason)
+            title = reason
+            # Try to extract a better title from the content if possible
+            if extracted_title:
+                title = extracted_title
+                print(f"[URL Tool] Extracted title: {title}")
+            else:
+                print(f"[URL Tool] Using extract as title: {title}")
 
-            return f"URL: {url}\nGrund: {reason}\nInhaltstyp: {content_type_label}\n\nZusammenfassung:\n{summary}"
+
+            # Track the URL that was successfully accessed (if tracker is available)
+            if url_tracker:
+                url_tracker.add_url(url, title)
+
+            return f"URL: {url}\nGrund: {reason}\nTitel: {title}\nInhaltstyp: {content_type_label}\n\nZusammenfassung:\n{summary}"
 
         except requests.exceptions.RequestException as e:
             error_msg = f"Fehler beim Abrufen der URL {url}: {str(e)}"
