@@ -262,8 +262,8 @@ class TestRAGPipeline:
             args = mock_agent.call_args[0]
             tools = args[1]  # Second argument should be the tools list
 
-            # Should have 4 tools: search_knowledge_base, search_past_cases, fetch_and_summarize_url, list_consulted_sources
-            assert len(tools) == 4
+            # Should have 3 tools: search_knowledge_base, search_past_cases, fetch_and_summarize_url
+            assert len(tools) == 3
 
             # Check tool names
             tool_names = [tool.name for tool in tools]
